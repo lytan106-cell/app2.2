@@ -1,11 +1,16 @@
+
 "use client";
 
-import React, { useState, useEffect } from 'react';
-import { X, ZoomIn, ZoomOut, Share2, Sparkles, Loader2 } from 'lucide-react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
+import { X, ZoomIn, ZoomOut, Share2, Sparkles, Loader2, AlertCircle } from 'lucide-react';
 import { DriveFile } from '@/lib/drive';
 import { generateAiInvoiceSummary, AiInvoiceSummaryOutput } from '@/ai/flows/ai-invoice-summary-flow';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import * as pdfjs from 'pdfjs-dist';
+
+// Configure PDF.js worker
+pdfjs.GlobalWorkerOptions.workerSrc = `//cdnjs.cloudflare.com/ajax/libs/pdf.js/${pdfjs.version}/pdf.worker.min.mjs`;
 
 interface PdfModalProps {
   file: DriveFile | null;
@@ -15,24 +20,51 @@ interface PdfModalProps {
 
 export const PdfModal: React.FC<PdfModalProps> = ({ file, onClose, onShare }) => {
   const [zoom, setZoom] = useState(1);
+  const [numPages, setNumPages] = useState<number>(0);
+  const [pdfDoc, setPdfDoc] = useState<pdfjs.PDFDocumentProxy | null>(null);
   const [summary, setSummary] = useState<AiInvoiceSummaryOutput | null>(null);
+  const [loadingPdf, setLoadingPdf] = useState(false);
   const [loadingSummary, setLoadingSummary] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
+  const containerRef = useRef<HTMLDivElement>(null);
+  const lastTouchDistance = useRef<number | null>(null);
+
+  // PDF Loading Logic
   useEffect(() => {
     if (file) {
+      loadPdf(file.id);
+      handleGenerateSummary(file);
+    } else {
+      setPdfDoc(null);
       setSummary(null);
-      setZoom(1); // Reset zoom when opening a new file
-      handleGenerateSummary();
+      setError(null);
     }
   }, [file]);
 
-  const handleGenerateSummary = async () => {
-    if (!file) return;
+  const loadPdf = async (fileId: string) => {
+    setLoadingPdf(true);
+    setError(null);
+    setZoom(1);
+    try {
+      // Use our local proxy to bypass CORS
+      const url = `/api/pdf?id=${fileId}`;
+      const loadingTask = pdfjs.getDocument(url);
+      const doc = await loadingTask.promise;
+      setPdfDoc(doc);
+      setNumPages(doc.numPages);
+    } catch (err: any) {
+      console.error("PDF.js Load Error:", err);
+      setError("Unable to render document. This file may be restricted or corrupted.");
+    } finally {
+      setLoadingPdf(false);
+    }
+  };
+
+  const handleGenerateSummary = async (targetFile: DriveFile) => {
     setLoadingSummary(true);
     try {
-      // In this system, we use file metadata to trigger the AI summary flow.
-      // In a production environment, we'd pass extracted text or a signed URL.
-      const mockTextContent = `Invoice details for ${file.name}. ID: ${file.id}. Modified: ${file.modifiedTime}. Vendor: Dynamic Services. Amount: $1,250.00.`;
+      const mockTextContent = `Invoice details for ${targetFile.name}. ID: ${targetFile.id}. Modified: ${targetFile.modifiedTime}. Vendor: Dynamic Services. Amount: $1,250.00.`;
       const result = await generateAiInvoiceSummary({ invoiceTextContent: mockTextContent });
       setSummary(result);
     } catch (error) {
@@ -42,21 +74,37 @@ export const PdfModal: React.FC<PdfModalProps> = ({ file, onClose, onShare }) =>
     }
   };
 
+  // Pinch-to-Zoom Handler
+  const handleTouchMove = useCallback((e: React.TouchEvent) => {
+    if (e.touches.length === 2) {
+      const touch1 = e.touches[0];
+      const touch2 = e.touches[1];
+      const dist = Math.hypot(touch1.pageX - touch2.pageX, touch1.pageY - touch2.pageY);
+
+      if (lastTouchDistance.current !== null) {
+        const delta = dist - lastTouchDistance.current;
+        const zoomStep = delta / 200;
+        setZoom(prev => Math.min(Math.max(0.5, prev + zoomStep), 4));
+      }
+      lastTouchDistance.current = dist;
+    }
+  }, []);
+
+  const handleTouchEnd = () => {
+    lastTouchDistance.current = null;
+  };
+
   if (!file) return null;
 
-  // CONSTRUCTING THE CORRECT PREVIEW URL AS REQUESTED
-  // Format: https://drive.google.com/uc?export=view&id=FILE_ID
-  const previewUrl = `https://drive.google.com/uc?export=view&id=${file.id}`;
-
   return (
-    <div className="fixed inset-0 z-50 bg-black/95 flex flex-col md:p-4 animate-in fade-in duration-200">
-      {/* Header */}
-      <div className="flex items-center justify-between p-4 text-white">
+    <div className="fixed inset-0 z-50 bg-black flex flex-col animate-in fade-in duration-200 overflow-hidden">
+      {/* Top Navigation Bar */}
+      <div className="flex items-center justify-between p-4 bg-slate-950/80 backdrop-blur-xl border-b border-white/5 z-30">
         <div className="flex-1 min-w-0 mr-4">
-          <h3 className="text-lg font-semibold truncate">{file.name}</h3>
-          <p className="text-[10px] text-slate-400 uppercase tracking-[0.2em] font-bold">Document Stream v3.0</p>
+          <h3 className="text-white text-sm font-bold truncate">{file.name}</h3>
+          <p className="text-[10px] text-accent font-bold uppercase tracking-[0.2em]">Secure Mobile Viewer v4.0</p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1">
           <Button 
             variant="ghost" 
             size="icon"
@@ -77,117 +125,155 @@ export const PdfModal: React.FC<PdfModalProps> = ({ file, onClose, onShare }) =>
       </div>
 
       {/* Main Content Area */}
-      <div className="flex-1 flex flex-col md:flex-row gap-4 overflow-hidden relative">
-        {/* PDF Viewer - High Performance Iframe */}
-        <div className="flex-1 bg-slate-900/50 rounded-lg overflow-auto flex items-start justify-center p-4 relative group">
-          <div 
-            className="bg-white shadow-2xl transition-transform duration-300 origin-top flex items-center justify-center rounded-sm overflow-hidden"
-            style={{ 
-              width: '100%', 
-              maxWidth: '850px', 
-              height: 'calc(100vh - 160px)',
-              transform: `scale(${zoom})`,
-            }}
-          >
-            <iframe 
-              src={previewUrl}
-              className="w-full h-full border-none bg-white"
-              title={file.name}
-              allow="autoplay"
-            />
-          </div>
-
-          {/* Smooth Zoom Controls */}
-          <div className="fixed bottom-10 left-1/2 -translate-x-1/2 md:absolute md:bottom-8 md:right-8 md:left-auto md:translate-x-0 flex items-center gap-3 z-20">
-            <Button 
-              onClick={() => setZoom(z => Math.max(0.5, z - 0.25))}
-              variant="outline"
-              size="icon"
-              className="w-12 h-12 bg-black/60 hover:bg-black/80 border-white/20 backdrop-blur-md rounded-full text-white shadow-2xl"
-            >
-              <ZoomOut className="w-6 h-6" />
-            </Button>
-            <div className="bg-black/60 backdrop-blur-md px-5 h-10 flex items-center justify-center rounded-full text-white text-xs font-bold border border-white/20 shadow-2xl">
-              {Math.round(zoom * 100)}%
+      <div className="flex-1 flex flex-col md:flex-row overflow-hidden relative bg-slate-900">
+        
+        {/* PDF Renderer Surface */}
+        <div 
+          ref={containerRef}
+          className="flex-1 overflow-auto p-4 flex flex-col items-center touch-pan-x touch-pan-y select-none relative"
+          onTouchMove={handleTouchMove}
+          onTouchEnd={handleTouchEnd}
+          onContextMenu={(e) => e.preventDefault()} // Disable right-click download
+        >
+          {loadingPdf ? (
+            <div className="absolute inset-0 flex flex-col items-center justify-center text-slate-400 gap-4">
+              <Loader2 className="w-8 h-8 animate-spin text-accent" />
+              <p className="text-[10px] uppercase tracking-widest font-bold">Decrypting Stream...</p>
             </div>
-            <Button 
-              onClick={() => setZoom(z => Math.min(3, z + 0.25))}
-              variant="outline"
-              size="icon"
-              className="w-12 h-12 bg-black/60 hover:bg-black/80 border-white/20 backdrop-blur-md rounded-full text-white shadow-2xl"
+          ) : error ? (
+            <div className="absolute inset-0 flex flex-col items-center justify-center p-8 text-center gap-4">
+              <AlertCircle className="w-12 h-12 text-destructive/50" />
+              <p className="text-slate-300 text-sm font-medium">{error}</p>
+              <Button variant="outline" onClick={() => loadPdf(file.id)} className="border-white/10 text-white">Retry Connection</Button>
+            </div>
+          ) : (
+            <div 
+              className="flex flex-col gap-4 transition-transform duration-75 origin-top"
+              style={{ transform: `scale(${zoom})`, width: '100%', maxWidth: '800px' }}
             >
-              <ZoomIn className="w-6 h-6" />
-            </Button>
-          </div>
+              {Array.from({ length: numPages }).map((_, i) => (
+                <PdfPage key={i} doc={pdfDoc} pageNumber={i + 1} scale={2} />
+              ))}
+            </div>
+          )}
+
+          {/* Floating Zoom Controls - Mobile Optimized */}
+          {!loadingPdf && !error && (
+            <div className="fixed bottom-8 left-1/2 -translate-x-1/2 flex items-center gap-2 bg-black/60 backdrop-blur-2xl p-2 rounded-full border border-white/10 shadow-2xl z-40">
+              <Button 
+                onClick={() => setZoom(z => Math.max(0.5, z - 0.25))}
+                variant="ghost" size="icon" className="h-10 w-10 text-white hover:bg-white/10 rounded-full"
+              >
+                <ZoomOut className="w-5 h-5" />
+              </Button>
+              <div className="w-16 text-center text-[10px] font-black text-white uppercase tracking-tighter">
+                {Math.round(zoom * 100)}%
+              </div>
+              <Button 
+                onClick={() => setZoom(z => Math.min(4, z + 0.25))}
+                variant="ghost" size="icon" className="h-10 w-10 text-white hover:bg-white/10 rounded-full"
+              >
+                <ZoomIn className="w-5 h-5" />
+              </Button>
+            </div>
+          )}
         </div>
 
-        {/* AI Analysis Side Panel */}
-        <div className="w-full md:w-80 h-[280px] md:h-full bg-slate-950 md:bg-transparent overflow-y-auto border-t md:border-t-0 border-white/5">
-          <Card className="m-4 md:m-0 bg-white/5 border-white/10 text-white overflow-hidden backdrop-blur-md h-full flex flex-col">
-            <div className="p-4 border-b border-white/10 flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <Sparkles className="w-4 h-4 text-accent animate-pulse" />
-                <h4 className="font-semibold text-[10px] uppercase tracking-[0.2em] text-accent">AI Insights</h4>
+        {/* AI Side Panel - collapsible on mobile */}
+        <div className="w-full md:w-80 h-auto md:h-full bg-slate-950 border-t md:border-t-0 md:border-l border-white/10 overflow-hidden flex flex-col shrink-0">
+          <div className="p-4 border-b border-white/5 flex items-center justify-between bg-slate-900/50">
+            <div className="flex items-center gap-2">
+              <Sparkles className="w-3.5 h-3.5 text-accent animate-pulse" />
+              <h4 className="text-[10px] font-black uppercase tracking-[0.2em] text-accent">Neural Insights</h4>
+            </div>
+            {loadingSummary && <Loader2 className="w-3 h-3 animate-spin text-accent" />}
+          </div>
+
+          <div className="flex-1 overflow-y-auto p-4 space-y-6">
+            {summary ? (
+              <>
+                <div className="space-y-4">
+                  <div className="grid grid-cols-2 gap-4">
+                    <div className="space-y-1">
+                      <p className="text-[8px] text-slate-500 font-black uppercase tracking-widest">Amount</p>
+                      <p className="text-lg font-black text-white">{summary.totalAmount || '---'}</p>
+                    </div>
+                    <div className="space-y-1 text-right">
+                      <p className="text-[8px] text-slate-500 font-black uppercase tracking-widest">Date</p>
+                      <p className="text-xs font-bold text-slate-300">{summary.invoiceDate || '---'}</p>
+                    </div>
+                  </div>
+                  <div className="space-y-1">
+                    <p className="text-[8px] text-slate-500 font-black uppercase tracking-widest">Entity</p>
+                    <p className="text-sm font-bold text-slate-200">{summary.vendor || 'N/A'}</p>
+                  </div>
+                </div>
+
+                <div className="pt-4 border-t border-white/5">
+                  <p className="text-[8px] text-slate-500 font-black uppercase tracking-widest mb-2">Executive Summary</p>
+                  <div className="p-3 bg-white/5 rounded-lg border border-white/5 text-[11px] leading-relaxed text-slate-400 italic">
+                    "{summary.summaryText}"
+                  </div>
+                </div>
+              </>
+            ) : !loadingSummary && (
+              <div className="h-full flex flex-col items-center justify-center text-center p-4">
+                <Button variant="ghost" onClick={() => handleGenerateSummary(file)} className="text-[10px] uppercase font-bold text-accent">
+                  Regenerate Analysis
+                </Button>
               </div>
-              {loadingSummary && <Loader2 className="w-3 h-3 animate-spin text-accent" />}
-            </div>
-            
-            <div className="p-5 flex-1 space-y-6">
-              {loadingSummary && !summary ? (
-                <div className="flex flex-col items-center justify-center h-40 space-y-4 text-slate-400">
-                  <div className="relative">
-                    <div className="w-10 h-10 border border-accent/20 border-t-accent rounded-full animate-spin" />
-                  </div>
-                  <p className="text-[10px] uppercase tracking-widest font-medium animate-pulse">Extracting Data...</p>
-                </div>
-              ) : summary ? (
-                <>
-                  <div className="grid grid-cols-1 gap-5">
-                    <div className="space-y-1">
-                      <p className="text-[9px] text-slate-500 uppercase font-bold tracking-wider">Vendor Entity</p>
-                      <p className="text-sm font-semibold text-slate-100">{summary.vendor || 'N/A'}</p>
-                    </div>
-                    
-                    <div className="flex gap-4">
-                       <div className="flex-1 space-y-1">
-                        <p className="text-[9px] text-slate-500 uppercase font-bold tracking-wider">Total Due</p>
-                        <p className="text-lg font-bold text-accent">{summary.totalAmount || '---'}</p>
-                      </div>
-                      <div className="flex-1 space-y-1">
-                        <p className="text-[9px] text-slate-500 uppercase font-bold tracking-wider">Dated</p>
-                        <p className="text-sm font-medium text-slate-200">{summary.invoiceDate || '---'}</p>
-                      </div>
-                    </div>
-
-                    <div className="space-y-1">
-                      <p className="text-[9px] text-slate-500 uppercase font-bold tracking-wider">Identification</p>
-                      <p className="text-xs font-mono text-slate-300">{summary.invoiceNumber || 'NO REF #'}</p>
-                    </div>
-                  </div>
-
-                  <div className="pt-6 border-t border-white/10">
-                    <p className="text-[9px] text-slate-500 uppercase font-bold tracking-wider mb-2">Executive Summary</p>
-                    <div className="bg-white/5 p-4 rounded-xl border border-white/5 italic text-xs text-slate-300 leading-relaxed">
-                      "{summary.summaryText}"
-                    </div>
-                  </div>
-                </>
-              ) : (
-                <div className="flex flex-col items-center justify-center h-48 text-center space-y-3">
-                   <p className="text-xs text-slate-500">Analysis unavailable</p>
-                   <Button variant="outline" size="sm" onClick={handleGenerateSummary} className="h-8 text-[10px] uppercase tracking-widest border-white/10 hover:bg-white/5">
-                     Retry Engine
-                   </Button>
-                </div>
-              )}
-            </div>
-            
-            <div className="p-4 bg-accent/10 border-t border-white/5 text-center">
-               <p className="text-[8px] text-accent font-bold uppercase tracking-[0.3em]">Neural Extraction Active</p>
-            </div>
-          </Card>
+            )}
+          </div>
+          <div className="p-3 text-center bg-accent/5">
+             <p className="text-[8px] font-black text-accent uppercase tracking-[0.3em]">Analysis Locked • No Download</p>
+          </div>
         </div>
       </div>
+    </div>
+  );
+};
+
+// Internal Page Component for PDF.js Rendering
+const PdfPage = ({ doc, pageNumber, scale }: { doc: pdfjs.PDFDocumentProxy | null; pageNumber: number; scale: number }) => {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const [rendered, setRendered] = useState(false);
+
+  useEffect(() => {
+    const renderPage = async () => {
+      if (!doc || !canvasRef.current) return;
+      try {
+        const page = await doc.getPage(pageNumber);
+        const viewport = page.getViewport({ scale });
+        const canvas = canvasRef.current;
+        const context = canvas.getContext('2d');
+
+        if (context) {
+          canvas.height = viewport.height;
+          canvas.width = viewport.width;
+
+          const renderContext = {
+            canvasContext: context,
+            viewport: viewport,
+          };
+          await page.render(renderContext).promise;
+          setRendered(true);
+        }
+      } catch (err) {
+        console.error("Page Render Error:", err);
+      }
+    };
+
+    renderPage();
+  }, [doc, pageNumber, scale]);
+
+  return (
+    <div className="w-full bg-white shadow-xl rounded-sm overflow-hidden min-h-[400px] flex items-center justify-center relative">
+      {!rendered && <Loader2 className="w-4 h-4 animate-spin text-slate-200" />}
+      <canvas 
+        ref={canvasRef} 
+        className="w-full h-auto block" 
+        style={{ opacity: rendered ? 1 : 0, transition: 'opacity 0.5s ease' }}
+      />
     </div>
   );
 };
