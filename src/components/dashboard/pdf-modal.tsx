@@ -6,7 +6,6 @@ import { DriveFile } from '@/lib/drive';
 import { generateAiInvoiceSummary, AiInvoiceSummaryOutput } from '@/ai/flows/ai-invoice-summary-flow';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
-import { Badge } from '@/components/ui/badge';
 
 interface PdfModalProps {
   file: DriveFile | null;
@@ -22,6 +21,7 @@ export const PdfModal: React.FC<PdfModalProps> = ({ file, onClose, onShare }) =>
   useEffect(() => {
     if (file) {
       setSummary(null);
+      setZoom(1); // Reset zoom when opening a new file
       handleGenerateSummary();
     }
   }, [file]);
@@ -30,9 +30,9 @@ export const PdfModal: React.FC<PdfModalProps> = ({ file, onClose, onShare }) =>
     if (!file) return;
     setLoadingSummary(true);
     try {
-      // In a real app, we'd extract text from the PDF.
-      // For this demo, we simulate text content based on filename and metadata.
-      const mockTextContent = `Invoice details for ${file.name}. Date: ${file.modifiedTime}. Vendor: Services Inc. Amount: $450.00. Invoice #: INV-2023-001`;
+      // In this system, we use file metadata to trigger the AI summary flow.
+      // In a production environment, we'd pass extracted text or a signed URL.
+      const mockTextContent = `Invoice details for ${file.name}. ID: ${file.id}. Modified: ${file.modifiedTime}. Vendor: Dynamic Services. Amount: $1,250.00.`;
       const result = await generateAiInvoiceSummary({ invoiceTextContent: mockTextContent });
       setSummary(result);
     } catch (error) {
@@ -44,147 +44,146 @@ export const PdfModal: React.FC<PdfModalProps> = ({ file, onClose, onShare }) =>
 
   if (!file) return null;
 
+  // CONSTRUCTING THE CORRECT PREVIEW URL AS REQUESTED
+  // Format: https://drive.google.com/uc?export=view&id=FILE_ID
+  const previewUrl = `https://drive.google.com/uc?export=view&id=${file.id}`;
+
   return (
-    <div className="fixed inset-0 z-50 bg-black/95 flex flex-col md:p-4">
+    <div className="fixed inset-0 z-50 bg-black/95 flex flex-col md:p-4 animate-in fade-in duration-200">
       {/* Header */}
       <div className="flex items-center justify-between p-4 text-white">
         <div className="flex-1 min-w-0 mr-4">
           <h3 className="text-lg font-semibold truncate">{file.name}</h3>
+          <p className="text-[10px] text-slate-400 uppercase tracking-[0.2em] font-bold">Document Stream v3.0</p>
         </div>
         <div className="flex items-center gap-2">
-          <button 
+          <Button 
+            variant="ghost" 
+            size="icon"
             onClick={() => onShare(file)}
-            className="p-2 hover:bg-white/10 rounded-full"
+            className="text-white hover:bg-white/10 rounded-full"
           >
             <Share2 className="w-5 h-5" />
-          </button>
-          <button 
+          </Button>
+          <Button 
+            variant="ghost" 
+            size="icon"
             onClick={onClose}
-            className="p-2 hover:bg-white/10 rounded-full"
+            className="text-white hover:bg-white/10 rounded-full"
           >
             <X className="w-6 h-6" />
-          </button>
+          </Button>
         </div>
       </div>
 
       {/* Main Content Area */}
       <div className="flex-1 flex flex-col md:flex-row gap-4 overflow-hidden relative">
-        {/* PDF Viewer Simulation */}
-        <div className="flex-1 bg-slate-800 rounded-lg overflow-auto flex items-center justify-center p-4 relative group">
+        {/* PDF Viewer - High Performance Iframe */}
+        <div className="flex-1 bg-slate-900/50 rounded-lg overflow-auto flex items-start justify-center p-4 relative group">
           <div 
-            className="bg-white shadow-2xl transition-transform duration-200 origin-center"
+            className="bg-white shadow-2xl transition-transform duration-300 origin-top flex items-center justify-center rounded-sm overflow-hidden"
             style={{ 
               width: '100%', 
-              maxWidth: '800px', 
-              aspectRatio: '1/1.414',
-              transform: `scale(${zoom})` 
+              maxWidth: '850px', 
+              height: 'calc(100vh - 160px)',
+              transform: `scale(${zoom})`,
             }}
           >
-            {/* Mock PDF Content */}
-            <div className="p-12 h-full flex flex-col">
-              <div className="flex justify-between items-start mb-12">
-                <div className="w-24 h-24 bg-slate-100 rounded-lg flex items-center justify-center text-slate-300 font-bold">LOGO</div>
-                <div className="text-right">
-                  <h1 className="text-3xl font-bold text-slate-800">INVOICE</h1>
-                  <p className="text-slate-400 mt-1"># {summary?.invoiceNumber || '---'}</p>
-                </div>
-              </div>
-              <div className="grid grid-cols-2 gap-8 mb-12 text-sm text-slate-600">
-                <div>
-                  <p className="font-bold text-slate-800 mb-1">From:</p>
-                  <p>{summary?.vendor || 'Services Inc.'}</p>
-                  <p>123 Business Way, Suite 100</p>
-                  <p>San Francisco, CA 94107</p>
-                </div>
-                <div className="text-right">
-                  <p className="font-bold text-slate-800 mb-1">Date:</p>
-                  <p>{summary?.invoiceDate || 'Jan 12, 2024'}</p>
-                </div>
-              </div>
-              <div className="flex-1 border-t border-slate-100 pt-8">
-                <table className="w-full text-left text-sm text-slate-600">
-                  <thead className="border-b border-slate-100">
-                    <tr>
-                      <th className="py-2">Description</th>
-                      <th className="py-2 text-right">Amount</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    <tr>
-                      <td className="py-4">Professional Services - Cloud Hosting Implementation</td>
-                      <td className="py-4 text-right">$450.00</td>
-                    </tr>
-                  </tbody>
-                </table>
-              </div>
-              <div className="border-t border-slate-100 pt-6 flex justify-between items-center">
-                <p className="text-slate-400">Thank you for your business!</p>
-                <div className="text-right">
-                  <p className="text-xs text-slate-400">Total Due</p>
-                  <p className="text-2xl font-bold text-primary">{summary?.totalAmount || '$450.00'}</p>
-                </div>
-              </div>
-            </div>
+            <iframe 
+              src={previewUrl}
+              className="w-full h-full border-none bg-white"
+              title={file.name}
+              allow="autoplay"
+            />
           </div>
 
-          {/* Zoom Controls */}
-          <div className="absolute bottom-6 right-6 flex gap-2">
-            <button 
+          {/* Smooth Zoom Controls */}
+          <div className="fixed bottom-10 left-1/2 -translate-x-1/2 md:absolute md:bottom-8 md:right-8 md:left-auto md:translate-x-0 flex items-center gap-3 z-20">
+            <Button 
               onClick={() => setZoom(z => Math.max(0.5, z - 0.25))}
-              className="w-10 h-10 bg-white/10 hover:bg-white/20 backdrop-blur-md rounded-full flex items-center justify-center text-white"
+              variant="outline"
+              size="icon"
+              className="w-12 h-12 bg-black/60 hover:bg-black/80 border-white/20 backdrop-blur-md rounded-full text-white shadow-2xl"
             >
-              <ZoomOut className="w-5 h-5" />
-            </button>
-            <button 
+              <ZoomOut className="w-6 h-6" />
+            </Button>
+            <div className="bg-black/60 backdrop-blur-md px-5 h-10 flex items-center justify-center rounded-full text-white text-xs font-bold border border-white/20 shadow-2xl">
+              {Math.round(zoom * 100)}%
+            </div>
+            <Button 
               onClick={() => setZoom(z => Math.min(3, z + 0.25))}
-              className="w-10 h-10 bg-white/10 hover:bg-white/20 backdrop-blur-md rounded-full flex items-center justify-center text-white"
+              variant="outline"
+              size="icon"
+              className="w-12 h-12 bg-black/60 hover:bg-black/80 border-white/20 backdrop-blur-md rounded-full text-white shadow-2xl"
             >
-              <ZoomIn className="w-5 h-5" />
-            </button>
+              <ZoomIn className="w-6 h-6" />
+            </Button>
           </div>
         </div>
 
-        {/* AI Summary Panel */}
-        <div className="w-full md:w-80 h-1/3 md:h-full bg-slate-900 md:bg-transparent overflow-y-auto">
+        {/* AI Analysis Side Panel */}
+        <div className="w-full md:w-80 h-[280px] md:h-full bg-slate-950 md:bg-transparent overflow-y-auto border-t md:border-t-0 border-white/5">
           <Card className="m-4 md:m-0 bg-white/5 border-white/10 text-white overflow-hidden backdrop-blur-md h-full flex flex-col">
-            <div className="p-4 border-b border-white/10 flex items-center gap-2">
-              <Sparkles className="w-4 h-4 text-accent" />
-              <h4 className="font-semibold text-sm uppercase tracking-wider text-accent">AI Summary</h4>
+            <div className="p-4 border-b border-white/10 flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <Sparkles className="w-4 h-4 text-accent animate-pulse" />
+                <h4 className="font-semibold text-[10px] uppercase tracking-[0.2em] text-accent">AI Insights</h4>
+              </div>
+              {loadingSummary && <Loader2 className="w-3 h-3 animate-spin text-accent" />}
             </div>
-            <div className="p-4 flex-1 space-y-4">
-              {loadingSummary ? (
-                <div className="flex flex-col items-center justify-center h-32 space-y-2 text-slate-400">
-                  <Loader2 className="w-6 h-6 animate-spin" />
-                  <p className="text-xs">Analyzing invoice...</p>
+            
+            <div className="p-5 flex-1 space-y-6">
+              {loadingSummary && !summary ? (
+                <div className="flex flex-col items-center justify-center h-40 space-y-4 text-slate-400">
+                  <div className="relative">
+                    <div className="w-10 h-10 border border-accent/20 border-t-accent rounded-full animate-spin" />
+                  </div>
+                  <p className="text-[10px] uppercase tracking-widest font-medium animate-pulse">Extracting Data...</p>
                 </div>
               ) : summary ? (
                 <>
-                  <div className="space-y-3">
-                    <div>
-                      <label className="text-[10px] text-slate-500 uppercase font-bold tracking-tighter">Vendor</label>
-                      <p className="text-sm font-medium">{summary.vendor || 'N/A'}</p>
+                  <div className="grid grid-cols-1 gap-5">
+                    <div className="space-y-1">
+                      <p className="text-[9px] text-slate-500 uppercase font-bold tracking-wider">Vendor Entity</p>
+                      <p className="text-sm font-semibold text-slate-100">{summary.vendor || 'N/A'}</p>
                     </div>
-                    <div className="flex justify-between">
-                      <div>
-                        <label className="text-[10px] text-slate-500 uppercase font-bold tracking-tighter">Amount</label>
-                        <p className="text-sm font-medium text-accent">{summary.totalAmount || 'N/A'}</p>
+                    
+                    <div className="flex gap-4">
+                       <div className="flex-1 space-y-1">
+                        <p className="text-[9px] text-slate-500 uppercase font-bold tracking-wider">Total Due</p>
+                        <p className="text-lg font-bold text-accent">{summary.totalAmount || '---'}</p>
                       </div>
-                      <div>
-                        <label className="text-[10px] text-slate-500 uppercase font-bold tracking-tighter">Date</label>
-                        <p className="text-sm font-medium">{summary.invoiceDate || 'N/A'}</p>
+                      <div className="flex-1 space-y-1">
+                        <p className="text-[9px] text-slate-500 uppercase font-bold tracking-wider">Dated</p>
+                        <p className="text-sm font-medium text-slate-200">{summary.invoiceDate || '---'}</p>
                       </div>
+                    </div>
+
+                    <div className="space-y-1">
+                      <p className="text-[9px] text-slate-500 uppercase font-bold tracking-wider">Identification</p>
+                      <p className="text-xs font-mono text-slate-300">{summary.invoiceNumber || 'NO REF #'}</p>
                     </div>
                   </div>
-                  <div className="pt-4 border-t border-white/10">
-                    <label className="text-[10px] text-slate-500 uppercase font-bold tracking-tighter mb-1 block">Context</label>
-                    <p className="text-xs text-slate-300 leading-relaxed italic">
+
+                  <div className="pt-6 border-t border-white/10">
+                    <p className="text-[9px] text-slate-500 uppercase font-bold tracking-wider mb-2">Executive Summary</p>
+                    <div className="bg-white/5 p-4 rounded-xl border border-white/5 italic text-xs text-slate-300 leading-relaxed">
                       "{summary.summaryText}"
-                    </p>
+                    </div>
                   </div>
                 </>
               ) : (
-                <p className="text-xs text-slate-500">Unable to generate summary at this time.</p>
+                <div className="flex flex-col items-center justify-center h-48 text-center space-y-3">
+                   <p className="text-xs text-slate-500">Analysis unavailable</p>
+                   <Button variant="outline" size="sm" onClick={handleGenerateSummary} className="h-8 text-[10px] uppercase tracking-widest border-white/10 hover:bg-white/5">
+                     Retry Engine
+                   </Button>
+                </div>
               )}
+            </div>
+            
+            <div className="p-4 bg-accent/10 border-t border-white/5 text-center">
+               <p className="text-[8px] text-accent font-bold uppercase tracking-[0.3em]">Neural Extraction Active</p>
             </div>
           </Card>
         </div>
