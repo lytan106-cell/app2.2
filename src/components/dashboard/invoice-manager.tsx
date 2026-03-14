@@ -61,13 +61,14 @@ export const InvoiceManager: React.FC<InvoiceManagerProps> = ({ user }) => {
       setFolderError(null);
 
       try {
+        // Retrieve folderId dynamically from Firestore app1.1 collection
         const id = await getUserFolder(user.email);
         
         if (id) {
           setFolderId(id);
           await loadData(id);
         } else {
-          setFolderError("No invoice folder assigned to this account. Please contact administration.");
+          setFolderError(`No folder assigned to ${user.email}. Please check Firestore app1.1.`);
           setLoading(false);
         }
       } catch (err) {
@@ -119,6 +120,17 @@ export const InvoiceManager: React.FC<InvoiceManagerProps> = ({ user }) => {
   const handleRefresh = () => {
     if (folderId) {
       loadData(folderId);
+    } else if (user.email) {
+      // Re-initialize session to check Firestore again
+      setLoading(true);
+      getUserFolder(user.email).then(id => {
+        if (id) {
+          setFolderId(id);
+          loadData(id);
+        } else {
+          setLoading(false);
+        }
+      });
     }
   };
 
@@ -127,10 +139,10 @@ export const InvoiceManager: React.FC<InvoiceManagerProps> = ({ user }) => {
       <div className="flex items-center justify-between mb-10">
         <div>
           <h1 className="text-3xl font-bold tracking-tight text-primary">Invoice Manager</h1>
-          <p className="text-[10px] text-slate-400 font-bold uppercase tracking-[0.2em] mt-1">SECURE ACCESS • v4.2</p>
+          <p className="text-[10px] text-slate-400 font-bold uppercase tracking-[0.2em] mt-1">SECURE ACCESS • v4.3</p>
         </div>
         <div className="flex items-center gap-3">
-          <Button variant="ghost" size="icon" onClick={handleRefresh} className="rounded-full text-slate-400" disabled={loading || !folderId}>
+          <Button variant="ghost" size="icon" onClick={handleRefresh} className="rounded-full text-slate-400" disabled={loading}>
             <RefreshCcw className={loading ? "animate-spin w-5 h-5" : "w-5 h-5"} />
           </Button>
           <Button variant="ghost" size="icon" onClick={handleLogout} className="rounded-full text-slate-400">

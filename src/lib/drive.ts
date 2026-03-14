@@ -18,18 +18,21 @@ const DRIVE_API_KEY = "AIzaSyArqTTfzTDBz7ypBo0_S0xSRXvM0Dwh46k";
  * Field name: folderId
  */
 export async function getUserFolder(email: string): Promise<string | null> {
+  if (!email) return null;
+  
   try {
+    // Ensure email is clean for document lookup
     const emailKey = email.trim().toLowerCase();
     const docRef = doc(db, "app1.1", emailKey);
     const docSnap = await getDoc(docRef);
     
     if (docSnap.exists()) {
       const data = docSnap.data();
-      // Match exactly the 'folderId' field
+      // Matches exactly the 'folderId' field from the screenshot
       return data.folderId || null;
     }
     
-    console.warn(`No configuration found for user: ${emailKey}`);
+    console.warn(`No configuration found in Firestore app1.1 for user: ${emailKey}`);
     return null;
   } catch (error) {
     console.error("Firestore lookup error:", error);
