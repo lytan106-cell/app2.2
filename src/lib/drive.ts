@@ -13,21 +13,26 @@ const DRIVE_API_KEY = "AIzaSyArqTTfzTDBz7ypBo0_S0xSRXvM0Dwh46k";
 
 /**
  * Fetches the user's specific folder ID from Firestore.
- * Collection: app1.1, Document ID: user email (trimmed and lowercased)
- * Field name: "folderId" (CamelCase as per Firestore screenshot)
+ * Collection: app1.1
+ * Document ID: user email (trimmed and lowercased)
+ * Field name: "folderId" (as seen in Firestore screenshot)
  */
 export async function getUserFolder(email: string): Promise<string | null> {
   try {
-    const docRef = doc(db, "app1.1", email.trim().toLowerCase());
+    const emailKey = email.trim().toLowerCase();
+    const docRef = doc(db, "app1.1", emailKey);
     const docSnap = await getDoc(docRef);
+    
     if (docSnap.exists()) {
       const data = docSnap.data();
-      // Using folderId (CamelCase) as visible in the Firestore screenshot
+      // Match exactly the 'folderId' field from your screenshot
       return data.folderId || null;
     }
+    
+    console.warn(`No configuration found for user: ${emailKey}`);
     return null;
   } catch (error) {
-    console.error("Error fetching folder ID from Firestore:", error);
+    console.error("Firestore lookup error:", error);
     return null;
   }
 }
@@ -45,21 +50,18 @@ export async function fetchAllInvoiceMetadata(folderId: string): Promise<DriveFi
       const url = `https://www.googleapis.com/drive/v3/files?q=${encodeURIComponent(query)}&fields=nextPageToken,files(id,name,mimeType,modifiedTime)&key=${DRIVE_API_KEY}&pageSize=1000${pageToken ? `&pageToken=${pageToken}` : ''}`;
       
       const response = await fetch(url);
-      if (!response.ok) throw new Error('Failed to fetch from Drive');
+      if (!response.ok) throw new Error('Drive API Sync Error');
       
       const data = await response.json();
       if (data.files) {
         allFiles.push(...data.files);
       }
       pageToken = data.nextPageToken;
-      
-      if (allFiles.length > 5000) break; 
-      
     } while (pageToken);
 
     return allFiles;
   } catch (error) {
-    console.error("Drive fetch error:", error);
+    console.error("Drive metadata fetch error:", error);
     return [];
   }
 }
