@@ -7,8 +7,10 @@ import { generateAiInvoiceSummary, AiInvoiceSummaryOutput } from '@/ai/flows/ai-
 import { Button } from '@/components/ui/button';
 import * as pdfjs from 'pdfjs-dist';
 
-// Configure PDF.js worker
-pdfjs.GlobalWorkerOptions.workerSrc = `//cdnjs.cloudflare.com/ajax/libs/pdf.js/${pdfjs.version}/pdf.worker.min.mjs`;
+// Safe worker initialization for Next.js environment
+if (typeof window !== 'undefined') {
+  pdfjs.GlobalWorkerOptions.workerSrc = `https://cdnjs.cloudflare.com/ajax/libs/pdf.js/${pdfjs.version}/pdf.worker.min.mjs`;
+}
 
 interface PdfModalProps {
   file: DriveFile | null;
