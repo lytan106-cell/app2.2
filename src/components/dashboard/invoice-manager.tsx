@@ -49,21 +49,31 @@ export const InvoiceManager: React.FC<InvoiceManagerProps> = ({ user }) => {
     }
   }, [toast]);
 
-  // Initial load effect: Fetch folderId from Firestore first
+  // Initial load effect: Fetch folderId from Firestore first based on user email
   useEffect(() => {
     const initializeUserSession = async () => {
-      if (!user.email) return;
+      if (!user.email) {
+        setFolderError("User identity could not be verified.");
+        setLoading(false);
+        return;
+      }
       
       setLoading(true);
       setFolderError(null);
       
-      const id = await getUserFolder(user.email);
-      
-      if (id) {
-        setFolderId(id);
-        await loadData(id);
-      } else {
-        setFolderError("No invoice folder assigned to this account. Please contact administration.");
+      try {
+        const id = await getUserFolder(user.email);
+        
+        if (id) {
+          setFolderId(id);
+          await loadData(id);
+        } else {
+          setFolderError("No invoice folder assigned to this account. Please contact administration.");
+          setLoading(false);
+        }
+      } catch (err) {
+        console.error("Session Initialization Error:", err);
+        setFolderError("A system error occurred while retrieving your folder configuration.");
         setLoading(false);
       }
     };
@@ -140,7 +150,7 @@ export const InvoiceManager: React.FC<InvoiceManagerProps> = ({ user }) => {
       {folderError ? (
         <div className="flex flex-col items-center justify-center flex-1 space-y-4 text-center p-6 animate-in fade-in zoom-in-95">
           <AlertCircle className="w-12 h-12 text-destructive opacity-50" />
-          <h2 className="text-lg font-bold text-slate-900">Configuration Error</h2>
+          <h2 className="text-lg font-bold text-slate-900">Access Restricted</h2>
           <p className="text-sm text-slate-500 max-w-xs">{folderError}</p>
           <Button variant="link" onClick={handleLogout}>Sign in with a different account</Button>
         </div>
