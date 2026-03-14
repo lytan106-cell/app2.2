@@ -13,16 +13,16 @@ const DRIVE_API_KEY = "AIzaSyArqTTfzTDBz7ypBo0_S0xSRXvM0Dwh46k";
 
 /**
  * Fetches the user's specific folder ID from Firestore.
- * Collection: app1.1, Document ID: user email
- * Field name: "folder id" (matching the image)
+ * Collection: app1.1, Document ID: user email (trimmed and lowercased)
+ * Field name: "folder id" (with a space)
  */
 export async function getUserFolder(email: string): Promise<string | null> {
   try {
-    const docRef = doc(db, "app1.1", email);
+    const docRef = doc(db, "app1.1", email.trim().toLowerCase());
     const docSnap = await getDoc(docRef);
     if (docSnap.exists()) {
       const data = docSnap.data();
-      // Accessing the field with a space as shown in the image
+      // Explicitly matching "folder id" with space as per Firestore structure
       return data['folder id'] || null;
     }
     return null;
