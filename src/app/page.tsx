@@ -30,7 +30,7 @@ export default function Home() {
 
   return (
     <main className="min-h-screen bg-background">
-      {user ? <InvoiceManager /> : <LoginScreen />}
+      {user ? <InvoiceManager user={user} /> : <LoginScreen />}
       <Toaster />
     </main>
   );

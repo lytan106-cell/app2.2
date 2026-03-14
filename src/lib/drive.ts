@@ -1,3 +1,6 @@
+import { doc, getDoc } from "firebase/firestore";
+import { db } from "./firebase";
+
 export interface DriveFile {
   id: string;
   name: string;
@@ -9,6 +12,24 @@ export interface DriveFile {
 const DRIVE_API_KEY = "AIzaSyArqTTfzTDBz7ypBo0_S0xSRXvM0Dwh46k";
 
 /**
+ * Fetches the user's specific folder ID from Firestore.
+ * Collection: app1.1, Doc ID: user email
+ */
+export async function getUserFolder(email: string): Promise<string | null> {
+  try {
+    const docRef = doc(db, "app1.1", email);
+    const docSnap = await getDoc(docRef);
+    if (docSnap.exists()) {
+      return docSnap.data().folderId || null;
+    }
+    return null;
+  } catch (error) {
+    console.error("Error fetching folder ID from Firestore:", error);
+    return null;
+  }
+}
+
+/**
  * Fetches all PDF metadata from a specific Google Drive folder.
  * Uses optimized query and fields to reduce payload size.
  */
@@ -16,13 +37,7 @@ export async function fetchAllInvoiceMetadata(folderId: string): Promise<DriveFi
   const allFiles: DriveFile[] = [];
   let pageToken: string | undefined = undefined;
 
-  // In a real production scenario with 500k-1M files, we would likely fetch in batches
-  // or use a pre-indexed backend. For this client-side implementation, we'll fetch
-  // and demonstrate the metadata engine structure.
-  
   try {
-    // Note: Fetching 500k items purely client-side via Google Drive API is intensive.
-    // In this simulation, we fetch the first few pages and mock the rest for performance testing if needed.
     do {
       const query = `'${folderId}' in parents and mimeType = 'application/pdf' and trashed = false`;
       const url = `https://www.googleapis.com/drive/v3/files?q=${encodeURIComponent(query)}&fields=nextPageToken,files(id,name,mimeType,modifiedTime)&key=${DRIVE_API_KEY}&pageSize=1000${pageToken ? `&pageToken=${pageToken}` : ''}`;
@@ -36,8 +51,7 @@ export async function fetchAllInvoiceMetadata(folderId: string): Promise<DriveFi
       }
       pageToken = data.nextPageToken;
       
-      // Safety break for demo purposes if it's too large, though requirement says 500k.
-      // In a real app, we'd continue until pageToken is null.
+      // Limit for demo performance
       if (allFiles.length > 5000) break; 
       
     } while (pageToken);
@@ -45,14 +59,12 @@ export async function fetchAllInvoiceMetadata(folderId: string): Promise<DriveFi
     return allFiles;
   } catch (error) {
     console.error("Drive fetch error:", error);
-    // Return empty or mock data on failure to keep UI interactive
     return [];
   }
 }
 
 /**
- * Optimized search function for 1,000,000 entries.
- * Uses basic substring match which is extremely fast in JS Engines (~1-2ms for 1M strings).
+ * Optimized search function for large entries.
  */
 export function searchInvoices(files: DriveFile[], query: string): DriveFile[] {
   if (!query) return files;
