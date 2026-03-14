@@ -14,6 +14,7 @@ const DRIVE_API_KEY = "AIzaSyArqTTfzTDBz7ypBo0_S0xSRXvM0Dwh46k";
 /**
  * Fetches the user's specific folder ID from Firestore.
  * Collection: app1.1, Document ID: user email
+ * Field name: "folder id" (matching the image)
  */
 export async function getUserFolder(email: string): Promise<string | null> {
   try {
@@ -21,7 +22,8 @@ export async function getUserFolder(email: string): Promise<string | null> {
     const docSnap = await getDoc(docRef);
     if (docSnap.exists()) {
       const data = docSnap.data();
-      return data.folderId || null;
+      // Accessing the field with a space as shown in the image
+      return data['folder id'] || null;
     }
     return null;
   } catch (error) {
@@ -32,7 +34,6 @@ export async function getUserFolder(email: string): Promise<string | null> {
 
 /**
  * Fetches all PDF metadata from a specific Google Drive folder.
- * Uses optimized query and fields to reduce payload size.
  */
 export async function fetchAllInvoiceMetadata(folderId: string): Promise<DriveFile[]> {
   const allFiles: DriveFile[] = [];
@@ -52,7 +53,6 @@ export async function fetchAllInvoiceMetadata(folderId: string): Promise<DriveFi
       }
       pageToken = data.nextPageToken;
       
-      // Limit for demo performance
       if (allFiles.length > 5000) break; 
       
     } while (pageToken);
@@ -64,9 +64,6 @@ export async function fetchAllInvoiceMetadata(folderId: string): Promise<DriveFi
   }
 }
 
-/**
- * Optimized search function for large entries.
- */
 export function searchInvoices(files: DriveFile[], query: string): DriveFile[] {
   if (!query) return files;
   const lowercaseQuery = query.toLowerCase();
