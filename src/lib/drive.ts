@@ -15,7 +15,7 @@ const DRIVE_API_KEY = "AIzaSyArqTTfzTDBz7ypBo0_S0xSRXvM0Dwh46k";
  * Fetches the user's specific folder ID from Firestore.
  * Collection: app1.1
  * Document ID: user email (trimmed and lowercased)
- * Field name: "folderId" (as seen in Firestore screenshot)
+ * Field name: folderId
  */
 export async function getUserFolder(email: string): Promise<string | null> {
   try {
@@ -25,7 +25,7 @@ export async function getUserFolder(email: string): Promise<string | null> {
     
     if (docSnap.exists()) {
       const data = docSnap.data();
-      // Match exactly the 'folderId' field from your screenshot
+      // Match exactly the 'folderId' field
       return data.folderId || null;
     }
     

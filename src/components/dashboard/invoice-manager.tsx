@@ -61,7 +61,6 @@ export const InvoiceManager: React.FC<InvoiceManagerProps> = ({ user }) => {
       setFolderError(null);
 
       try {
-        // Query Firestore app1.1 collection for the folderId
         const id = await getUserFolder(user.email);
         
         if (id) {

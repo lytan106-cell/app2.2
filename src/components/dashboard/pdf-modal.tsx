@@ -62,6 +62,7 @@ export const PdfModal: React.FC<PdfModalProps> = ({ file, onClose, onShare }) =>
   const handleGenerateSummary = async (targetFile: DriveFile) => {
     setLoadingSummary(true);
     try {
+      // Mock content for AI extraction
       const mockTextContent = `Invoice details for ${targetFile.name}. ID: ${targetFile.id}. Modified: ${targetFile.modifiedTime}. Vendor: Dynamic Services. Amount: $1,250.00.`;
       const result = await generateAiInvoiceSummary({ invoiceTextContent: mockTextContent });
       setSummary(result);
