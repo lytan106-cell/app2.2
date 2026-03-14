@@ -1,8 +1,8 @@
 "use client";
 
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
-import { Search, Filter, LogOut, RefreshCcw, Share2, Check, LayoutGrid, List } from 'lucide-react';
-import { auth, USER_CONFIGS } from '@/lib/firebase';
+import { Search, Filter, LogOut, RefreshCcw, Share2 } from 'lucide-react';
+import { auth } from "@/lib/firebase";
 import { fetchAllInvoiceMetadata, DriveFile, searchInvoices, filterInvoicesByDate } from '@/lib/drive';
 import { VirtualList } from './virtual-list';
 import { PdfModal } from './pdf-modal';
@@ -16,6 +16,9 @@ import {
   DropdownMenuTrigger 
 } from '@/components/ui/dropdown-menu';
 
+// The specific folder ID provided for the project
+const INVOICE_FOLDER_ID = "1KeVAXhbl5Cv4f5v0bvFhGHsvrOuDZ7zq";
+
 export const InvoiceManager = () => {
   const [invoices, setInvoices] = useState<DriveFile[]>([]);
   const [loading, setLoading] = useState(true);
@@ -26,18 +29,21 @@ export const InvoiceManager = () => {
   const { toast } = useToast();
 
   const loadData = useCallback(async () => {
-    const user = auth.currentUser;
-    if (!user?.email || !USER_CONFIGS[user.email]) return;
-
     setLoading(true);
-    const start = performance.now();
-    const data = await fetchAllInvoiceMetadata(USER_CONFIGS[user.email].folderId);
-    const end = performance.now();
-    
-    console.log(`Loaded ${data.length} records in ${(end - start).toFixed(2)}ms`);
-    setInvoices(data);
-    setLoading(false);
-  }, []);
+    try {
+      const data = await fetchAllInvoiceMetadata(INVOICE_FOLDER_ID);
+      setInvoices(data);
+    } catch (error) {
+      console.error("Failed to load invoices", error);
+      toast({
+        variant: "destructive",
+        title: "Connection Error",
+        description: "Could not sync with Google Drive folder.",
+      });
+    } finally {
+      setLoading(false);
+    }
+  }, [toast]);
 
   useEffect(() => {
     loadData();
@@ -68,8 +74,6 @@ export const InvoiceManager = () => {
 
     if (navigator.share) {
       try {
-        // In a real app, we'd fetch the actual PDF blob from Google Drive
-        // For this demo, we mock the sharing of a blob
         const mockBlob = new Blob(["PDF Content Simulation"], { type: 'application/pdf' });
         const files = filesToShare.map(f => new File([mockBlob], f.name, { type: 'application/pdf' }));
         
@@ -90,11 +94,10 @@ export const InvoiceManager = () => {
 
   return (
     <div className="flex flex-col min-h-screen bg-background text-foreground max-w-4xl mx-auto px-4 py-6 md:py-10">
-      {/* Header */}
       <div className="flex items-center justify-between mb-8">
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-primary">Invoice Manager</h1>
-          <p className="text-xs text-slate-400 font-medium">DOCUMENT STORAGE SYSTEM</p>
+          <p className="text-xs text-slate-400 font-medium">SECURE DOCUMENT STORAGE</p>
         </div>
         <div className="flex items-center gap-2">
           <Button variant="outline" size="icon" onClick={loadData} className="rounded-full">
@@ -106,7 +109,6 @@ export const InvoiceManager = () => {
         </div>
       </div>
 
-      {/* Controls */}
       <div className="space-y-4 mb-6">
         <div className="relative group">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 group-focus-within:text-primary transition-colors" />
@@ -153,7 +155,6 @@ export const InvoiceManager = () => {
         </div>
       </div>
 
-      {/* List Container */}
       <div className="flex-1 relative">
         {loading && invoices.length === 0 ? (
           <div className="flex flex-col items-center justify-center h-64 space-y-4">
@@ -170,7 +171,6 @@ export const InvoiceManager = () => {
         )}
       </div>
 
-      {/* Footer */}
       <div className="mt-8 text-center">
         <p className="text-[10px] text-slate-300 font-bold uppercase tracking-[0.2em]">© Sharker Teddy</p>
       </div>

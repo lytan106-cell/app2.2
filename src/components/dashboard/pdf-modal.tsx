@@ -1,4 +1,3 @@
-
 "use client";
 
 import React, { useState, useEffect, useRef, useCallback } from 'react';
@@ -6,7 +5,6 @@ import { X, ZoomIn, ZoomOut, Share2, Sparkles, Loader2, AlertCircle } from 'luci
 import { DriveFile } from '@/lib/drive';
 import { generateAiInvoiceSummary, AiInvoiceSummaryOutput } from '@/ai/flows/ai-invoice-summary-flow';
 import { Button } from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
 import * as pdfjs from 'pdfjs-dist';
 
 // Configure PDF.js worker
@@ -30,7 +28,6 @@ export const PdfModal: React.FC<PdfModalProps> = ({ file, onClose, onShare }) =>
   const containerRef = useRef<HTMLDivElement>(null);
   const lastTouchDistance = useRef<number | null>(null);
 
-  // PDF Loading Logic
   useEffect(() => {
     if (file) {
       loadPdf(file.id);
@@ -47,7 +44,6 @@ export const PdfModal: React.FC<PdfModalProps> = ({ file, onClose, onShare }) =>
     setError(null);
     setZoom(1);
     try {
-      // Use our local proxy to bypass CORS
       const url = `/api/pdf?id=${fileId}`;
       const loadingTask = pdfjs.getDocument(url);
       const doc = await loadingTask.promise;
@@ -74,7 +70,6 @@ export const PdfModal: React.FC<PdfModalProps> = ({ file, onClose, onShare }) =>
     }
   };
 
-  // Pinch-to-Zoom Handler
   const handleTouchMove = useCallback((e: React.TouchEvent) => {
     if (e.touches.length === 2) {
       const touch1 = e.touches[0];
@@ -98,7 +93,6 @@ export const PdfModal: React.FC<PdfModalProps> = ({ file, onClose, onShare }) =>
 
   return (
     <div className="fixed inset-0 z-50 bg-black flex flex-col animate-in fade-in duration-200 overflow-hidden">
-      {/* Top Navigation Bar */}
       <div className="flex items-center justify-between p-4 bg-slate-950/80 backdrop-blur-xl border-b border-white/5 z-30">
         <div className="flex-1 min-w-0 mr-4">
           <h3 className="text-white text-sm font-bold truncate">{file.name}</h3>
@@ -124,16 +118,13 @@ export const PdfModal: React.FC<PdfModalProps> = ({ file, onClose, onShare }) =>
         </div>
       </div>
 
-      {/* Main Content Area */}
       <div className="flex-1 flex flex-col md:flex-row overflow-hidden relative bg-slate-900">
-        
-        {/* PDF Renderer Surface */}
         <div 
           ref={containerRef}
           className="flex-1 overflow-auto p-4 flex flex-col items-center touch-pan-x touch-pan-y select-none relative"
           onTouchMove={handleTouchMove}
           onTouchEnd={handleTouchEnd}
-          onContextMenu={(e) => e.preventDefault()} // Disable right-click download
+          onContextMenu={(e) => e.preventDefault()}
         >
           {loadingPdf ? (
             <div className="absolute inset-0 flex flex-col items-center justify-center text-slate-400 gap-4">
@@ -157,7 +148,6 @@ export const PdfModal: React.FC<PdfModalProps> = ({ file, onClose, onShare }) =>
             </div>
           )}
 
-          {/* Floating Zoom Controls - Mobile Optimized */}
           {!loadingPdf && !error && (
             <div className="fixed bottom-8 left-1/2 -translate-x-1/2 flex items-center gap-2 bg-black/60 backdrop-blur-2xl p-2 rounded-full border border-white/10 shadow-2xl z-40">
               <Button 
@@ -179,7 +169,6 @@ export const PdfModal: React.FC<PdfModalProps> = ({ file, onClose, onShare }) =>
           )}
         </div>
 
-        {/* AI Side Panel - collapsible on mobile */}
         <div className="w-full md:w-80 h-auto md:h-full bg-slate-950 border-t md:border-t-0 md:border-l border-white/10 overflow-hidden flex flex-col shrink-0">
           <div className="p-4 border-b border-white/5 flex items-center justify-between bg-slate-900/50">
             <div className="flex items-center gap-2">
@@ -233,7 +222,6 @@ export const PdfModal: React.FC<PdfModalProps> = ({ file, onClose, onShare }) =>
   );
 };
 
-// Internal Page Component for PDF.js Rendering
 const PdfPage = ({ doc, pageNumber, scale }: { doc: pdfjs.PDFDocumentProxy | null; pageNumber: number; scale: number }) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [rendered, setRendered] = useState(false);
