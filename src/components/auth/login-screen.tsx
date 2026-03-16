@@ -98,7 +98,7 @@ export const LoginScreen = () => {
 
         <div className="text-center">
           <p className="text-xs text-slate-400">
-            Demo: hon@gmail.com / hon@gmail.com
+            
           </p>
         </div>
       </div>
